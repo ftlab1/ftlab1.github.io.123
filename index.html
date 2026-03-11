@@ -1,0 +1,535 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>数钥智评 —— 数据资产极限估值与风险评估平台</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap');
+        :root { --primary: #2563eb; --bg-main: #f8fafc; }
+        body { font-family: 'Inter', "Microsoft YaHei", sans-serif; background-color: var(--bg-main); overflow-x: hidden; }
+        .sidebar-item { transition: all 0.2s; cursor: pointer; border-radius: 12px; margin-bottom: 4px; }
+        .sidebar-item:hover { background: #f1f5f9; color: var(--primary); }
+        .sidebar-active { background: #eff6ff; color: var(--primary); font-weight: 700; }
+        .glass-header { background: rgba(255, 255, 255, 0.8); backdrop-filter: blur(12px); }
+        .chat-bubble-ai { background: #f1f5f9; border-radius: 20px 20px 20px 4px; }
+        .chat-bubble-user { background: var(--primary); color: white; border-radius: 20px 20px 4px 20px; }
+        .card-shadow { box-shadow: 0 4px 20px rgba(0,0,0,0.03); border: 1px solid #e2e8f0; }
+        /* 隐藏滚动条但保留功能 */
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .animate-fade-in { animation: fadeIn 0.4s ease-out; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+    </style>
+</head>
+<body>
+
+<div id="app" class="flex flex-col min-h-screen">
+    <nav class="fixed w-full z-50 glass-header border-b border-slate-200">
+        <div class="max-w-[1440px] mx-auto px-6 h-16 flex justify-between items-center">
+            <div class="flex items-center space-x-3 cursor-pointer" onclick="location.reload()">
+                <div class="w-9 h-9 bg-blue-600 rounded-lg flex items-center justify-center text-white font-bold text-lg shadow-blue-200 shadow-lg">数</div>
+                <span class="text-xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-blue-700 to-blue-500">数钥智评</span>
+            </div>
+            <div id="nav-links" class="hidden md:flex space-x-8 text-slate-600 font-medium text-sm">
+                <a href="#" class="hover:text-blue-600 transition">首页</a>
+                <a href="#" class="hover:text-blue-600 transition">产品方案</a>
+                <a href="#" class="hover:text-blue-600 transition">行业案例</a>
+                <a href="#" class="hover:text-blue-600 transition">关于我们</a>
+            </div>
+            <div class="flex items-center space-x-3">
+                <span id="role-indicator" class="hidden px-3 py-1 bg-amber-100 text-amber-700 rounded-full text-xs font-bold mr-4">企业端工作模式</span>
+                <button id="login-btn" onclick="openLogin()" class="bg-blue-600 text-white px-5 py-2 rounded-lg text-sm font-bold hover:bg-blue-700 transition">立即登录</button>
+            </div>
+        </div>
+    </nav>
+
+    <div id="login-modal" class="hidden fixed inset-0 z-[100] flex items-center justify-center bg-slate-900/60 backdrop-blur-sm animate-fade-in">
+        <div class="bg-white w-[450px] rounded-3xl p-10 shadow-2xl relative">
+            <button onclick="closeLogin()" class="absolute top-6 right-6 text-slate-400">✕</button>
+            <div class="text-center mb-8">
+                <h3 class="text-2xl font-bold text-slate-800">选择登录入口</h3>
+                <p class="text-slate-500 text-sm mt-2">根据您的身份进入定制化工作台</p>
+            </div>
+            <div class="grid grid-cols-2 gap-4 mb-8">
+                <button onclick="doLogin('user')" class="group p-6 border-2 border-slate-100 hover:border-blue-500 rounded-2xl transition text-center hover:bg-blue-50">
+                    <div class="text-3xl mb-2 group-hover:scale-110 transition">🏢</div>
+                    <div class="font-bold text-slate-800">企业/银行端</div>
+                </button>
+                <button onclick="doLogin('expert')" class="group p-6 border-2 border-slate-100 hover:border-blue-500 rounded-2xl transition text-center hover:bg-blue-50">
+                    <div class="text-3xl mb-2 group-hover:scale-110 transition">🎓</div>
+                    <div class="font-bold text-slate-800">行业专家端</div>
+                </button>
+            </div>
+            <div class="space-y-4">
+                <input type="text" placeholder="账户名" class="w-full p-4 bg-slate-50 border border-slate-200 rounded-xl focus:outline-blue-500">
+                <input type="password" placeholder="密码" class="w-full p-4 bg-slate-50 border border-slate-200 rounded-xl focus:outline-blue-500">
+                <button onclick="doLogin(selectedRole)" class="w-full bg-blue-600 text-white py-4 rounded-xl font-bold shadow-lg">登录平台</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="main-portal" class="pt-16 flex flex-1">
+        <aside id="sidebar" class="hidden w-64 border-r border-slate-200 bg-white p-4 flex flex-col h-[calc(100vh-64px)] fixed overflow-y-auto no-scrollbar">
+            <div id="sidebar-menu" class="space-y-1">
+                </div>
+            <div class="mt-auto p-4 bg-blue-50 rounded-2xl">
+                <div class="flex items-center space-x-3 mb-3">
+                    <div class="w-10 h-10 rounded-full bg-blue-200 border-2 border-white overflow-hidden shadow-sm">
+                        <img src="https://api.dicebear.com/7.x/avataaars/svg?seed=Felix" alt="avatar">
+                    </div>
+                    <div class="text-xs">
+                        <p id="user-display-name" class="font-bold text-slate-800">未登录</p>
+                        <p class="text-slate-500">专业版权限</p>
+                    </div>
+                </div>
+                <button onclick="location.reload()" class="w-full text-xs text-blue-600 font-bold hover:underline">退出登录</button>
+            </div>
+        </aside>
+
+        <main id="content-area" class="flex-1 transition-all duration-300">
+            <div id="welcome-hero" class="p-20 text-center max-w-4xl mx-auto animate-fade-in">
+                <h1 class="text-6xl font-black text-slate-900 leading-tight mb-6">重新定义<br><span class="text-blue-600">数据资产价值</span></h1>
+                <p class="text-xl text-slate-500 mb-10 leading-relaxed">首创“极限生存估值”模型，结合AI多智能体审核，为银行、企业提供合规、精准的数据评估方案。</p>
+                <div class="flex justify-center space-x-4">
+                    <button onclick="openLogin()" class="px-8 py-4 bg-blue-600 text-white rounded-2xl font-bold text-lg shadow-xl shadow-blue-200 hover:scale-105 transition">开启评估任务</button>
+                    <button class="px-8 py-4 bg-white border border-slate-200 text-slate-600 rounded-2xl font-bold text-lg hover:bg-slate-50 transition">查阅评估白皮书</button>
+                </div>
+                <div class="mt-20 grid grid-cols-3 gap-8">
+                    <div class="p-8 bg-white rounded-3xl card-shadow">
+                        <div class="text-blue-600 text-3xl mb-2">🛡️</div>
+                        <h4 class="font-bold mb-1">合规底线</h4>
+                        <p class="text-xs text-slate-400">严格遵守大连数交所与行业最新标准</p>
+                    </div>
+                    <div class="p-8 bg-white rounded-3xl card-shadow">
+                        <div class="text-blue-600 text-3xl mb-2">🧠</div>
+                        <h4 class="font-bold mb-1">AI 审核</h4>
+                        <p class="text-xs text-slate-400">多维度模拟专家评审，排除人为误差</p>
+                    </div>
+                    <div class="p-8 bg-white rounded-3xl card-shadow">
+                        <div class="text-blue-600 text-3xl mb-2">📈</div>
+                        <h4 class="font-bold mb-1">三维评估</h4>
+                        <p class="text-xs text-slate-400">乐观/期望/极限值，全方位掌控风险</p>
+                    </div>
+                </div>
+            </div>
+
+            <div id="view-container" class="hidden p-8 ml-64 animate-fade-in">
+                </div>
+        </main>
+    </div>
+
+    <div id="ai-assistant-wrapper" class="hidden fixed bottom-6 right-6 w-[400px] z-[200]">
+        <div id="ai-chat-window" class="bg-white rounded-3xl shadow-2xl border border-blue-100 flex flex-col h-[600px] overflow-hidden transform transition-all duration-300">
+            <div class="bg-blue-600 p-5 text-white flex justify-between items-center">
+                <div class="flex items-center space-x-3">
+                    <div class="w-8 h-8 bg-white/20 rounded-lg flex items-center justify-center animate-pulse">🤖</div>
+                    <div>
+                        <p class="font-bold text-sm">AI 资产采集助手</p>
+                        <div class="flex items-center space-x-1">
+                            <span class="w-1.5 h-1.5 bg-green-400 rounded-full"></span>
+                            <span class="text-[10px] opacity-80">智能体正在就位...</span>
+                        </div>
+                    </div>
+                </div>
+                <button onclick="toggleAiAssistant(false)" class="opacity-70 hover:opacity-100 transition text-xl">✕</button>
+            </div>
+
+            <div class="bg-blue-50 px-5 py-2 flex justify-between items-center text-[10px] text-blue-600 font-bold border-b border-blue-100">
+                <span>采集进度: <span id="chat-progress-text">0/5</span></span>
+                <div class="w-40 h-1.5 bg-blue-100 rounded-full overflow-hidden">
+                    <div id="chat-progress-bar" class="h-full bg-blue-600 transition-all duration-500" style="width: 0%"></div>
+                </div>
+            </div>
+
+            <div id="chat-messages" class="flex-1 overflow-y-auto p-5 space-y-4 no-scrollbar bg-slate-50/50 text-sm">
+                <div class="flex items-start space-x-2 animate-fade-in">
+                    <div class="w-8 h-8 rounded-full bg-blue-100 flex items-center justify-center text-xs">A</div>
+                    <div class="chat-bubble-ai p-4 shadow-sm text-slate-700 leading-relaxed">
+                        您好！我是数钥智评采集助手。为了帮您进行极限估值，请先上传您的<b>资产凭证(PDF/Excel)</b>，或者直接描述您的资产包。
+                    </div>
+                </div>
+            </div>
+
+            <div id="chat-input-area" class="p-4 bg-white border-t border-slate-100">
+                <div id="chat-options" class="flex flex-wrap gap-2 mb-4">
+                    <label class="px-4 py-2 bg-blue-50 text-blue-600 rounded-xl text-xs font-bold cursor-pointer hover:bg-blue-600 hover:text-white transition">
+                        📎 上传资产文件
+                        <input type="file" class="hidden" onchange="handleFileInChat(event)">
+                    </label>
+                    <button onclick="sendUserMsg('手动输入资产描述', 1)" class="px-4 py-2 bg-slate-100 text-slate-600 rounded-xl text-xs font-bold hover:bg-slate-200 transition">手动描述</button>
+                </div>
+                <div class="flex space-x-2">
+                    <input id="chat-text-input" type="text" placeholder="回复助手..." class="flex-1 bg-slate-100 border-none rounded-xl px-4 py-3 text-sm focus:ring-2 focus:ring-blue-500">
+                    <button onclick="sendManualMsg()" class="bg-blue-600 text-white w-12 h-12 rounded-xl flex items-center justify-center font-bold">↑</button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    /* ================= 核心业务逻辑 ================= */
+    let selectedRole = 'user';
+    let chatStep = 0;
+
+    // 1. 登录与导航切换
+    function openLogin() { document.getElementById('login-modal').classList.remove('hidden'); }
+    function closeLogin() { document.getElementById('login-modal').classList.add('hidden'); }
+    
+    function doLogin(role) {
+        selectedRole = role;
+        closeLogin();
+        document.getElementById('welcome-hero').classList.add('hidden');
+        document.getElementById('sidebar').classList.remove('hidden');
+        document.getElementById('view-container').classList.remove('hidden');
+        document.getElementById('login-btn').innerText = "退出系统";
+        document.getElementById('role-indicator').classList.remove('hidden');
+        
+        if(role === 'user') {
+            document.getElementById('user-display-name').innerText = "某商业银行-资管部";
+            document.getElementById('role-indicator').innerText = "企业/银行端";
+            renderUserSidebar();
+            renderDashboard();
+        } else {
+            document.getElementById('user-display-name').innerText = "赵专家 (数据风控)";
+            document.getElementById('role-indicator').innerText = "专家工作模式";
+            renderExpertSidebar();
+            renderExpertTasks();
+        }
+    }
+
+    // 2. 侧边栏渲染 (文档1.2架构)
+    function renderUserSidebar() {
+        const menu = [
+            { id: 'dash', icon: '📊', label: '仪表盘概览' },
+            { id: 'assess', icon: '💎', label: '资产价值评估' },
+            { id: 'reports', icon: '📑', label: '报告中心' },
+            { id: 'value', icon: '🎁', label: '增值服务商城' }
+        ];
+        injectSidebar(menu, (id) => {
+            if(id === 'dash') renderDashboard();
+            if(id === 'assess') renderAssessmentFlow();
+            if(id === 'reports') renderReports();
+            if(id === 'value') renderValueAdded();
+        });
+    }
+
+    function renderExpertSidebar() {
+        const menu = [
+            { id: 'etasks', icon: '📥', label: '待审核任务' },
+            { id: 'edone', icon: '✅', label: '已完成审核' },
+            { id: 'emoney', icon: '💰', label: '收益明细' }
+        ];
+        injectSidebar(menu, (id) => {
+            if(id === 'etasks') renderExpertTasks();
+            if(id === 'emoney') renderExpertMoney();
+        });
+    }
+
+    function injectSidebar(items, callback) {
+        const container = document.getElementById('sidebar-menu');
+        container.innerHTML = '';
+        items.forEach((item, index) => {
+            const div = document.createElement('div');
+            div.className = `sidebar-item flex items-center space-x-3 p-4 text-sm font-medium ${index === 0 ? 'sidebar-active' : ''}`;
+            div.innerHTML = `<span>${item.icon}</span><span>${item.label}</span>`;
+            div.onclick = () => {
+                document.querySelectorAll('.sidebar-item').forEach(el => el.classList.remove('sidebar-active'));
+                div.classList.add('sidebar-active');
+                callback(item.id);
+            };
+            container.appendChild(div);
+        });
+    }
+
+    /* ================= 视图渲染函数 ================= */
+
+    // 仪表盘 (Dashboard)
+    function renderDashboard() {
+        const view = document.getElementById('view-container');
+        view.innerHTML = `
+            <h2 class="text-2xl font-bold mb-8">下午好，您的数据资产概览</h2>
+            <div class="grid grid-cols-3 gap-6 mb-8">
+                <div class="bg-white p-6 rounded-3xl card-shadow border-l-4 border-blue-600">
+                    <p class="text-slate-400 text-xs font-bold uppercase">本月评估件数</p>
+                    <p class="text-3xl font-black mt-2">14</p>
+                </div>
+                <div class="bg-white p-6 rounded-3xl card-shadow border-l-4 border-amber-500">
+                    <p class="text-slate-400 text-xs font-bold uppercase">正在审核资产</p>
+                    <p class="text-3xl font-black mt-2">3</p>
+                </div>
+                <div class="bg-white p-6 rounded-3xl card-shadow border-l-4 border-green-500">
+                    <p class="text-slate-400 text-xs font-bold uppercase">已释放估值额度</p>
+                    <p class="text-3xl font-black mt-2">￥1.2亿</p>
+                </div>
+            </div>
+            <div class="bg-white p-8 rounded-3xl card-shadow">
+                <div class="flex justify-between mb-6">
+                    <h3 class="font-bold">最新评估动态</h3>
+                    <button class="text-blue-600 text-sm font-bold">全部报告 →</button>
+                </div>
+                <table class="w-full text-left text-sm">
+                    <tr class="text-slate-400 border-b">
+                        <th class="pb-4 font-medium">资产名称</th>
+                        <th class="pb-4 font-medium">评估日期</th>
+                        <th class="pb-4 font-medium">极限值(￥)</th>
+                        <th class="pb-4 font-medium">AI审核状态</th>
+                        <th class="pb-4 font-medium">操作</th>
+                    </tr>
+                    <tr class="hover:bg-slate-50 transition border-b">
+                        <td class="py-4 font-bold">某商场年度消费流水包</td>
+                        <td class="py-4 text-slate-500">2026.03.11</td>
+                        <td class="py-4 font-black">420.00 万</td>
+                        <td class="py-4"><span class="px-2 py-1 bg-green-100 text-green-700 rounded text-[10px] font-bold">审核通过</span></td>
+                        <td class="py-4"><button onclick="renderReportDetail()" class="text-blue-600 font-bold underline">详情</button></td>
+                    </tr>
+                    <tr class="hover:bg-slate-50 transition border-b">
+                        <td class="py-4 font-bold">零售端违约风险预警库</td>
+                        <td class="py-4 text-slate-500">2026.03.10</td>
+                        <td class="py-4 font-black">215.40 万</td>
+                        <td class="py-4"><span class="px-2 py-1 bg-amber-100 text-amber-700 rounded text-[10px] font-bold">专家核验中</span></td>
+                        <td class="py-4 font-bold text-slate-300">锁定中</td>
+                    </tr>
+                </table>
+            </div>
+        `;
+    }
+
+    // 资产评估启动 (文档 2.1)
+    function renderAssessmentFlow() {
+        const view = document.getElementById('view-container');
+        view.innerHTML = `
+            <h2 class="text-2xl font-bold mb-4">开启新资产评估</h2>
+            <p class="text-slate-500 mb-8 text-sm">请按照右下角 AI 助手的提示完成资产信息的标准化采集。</p>
+            <div class="grid grid-cols-2 gap-8">
+                <div class="bg-white p-10 rounded-3xl border-2 border-dashed border-blue-200 text-center hover:bg-blue-50 transition cursor-pointer" onclick="toggleAiAssistant(true)">
+                    <div class="text-5xl mb-4">💬</div>
+                    <h3 class="text-lg font-bold text-blue-600">点击唤起 AI 采集助手</h3>
+                    <p class="text-xs text-slate-400 mt-2">支持对话式上传凭证，AI 自动解析</p>
+                </div>
+                <div class="bg-slate-100 p-8 rounded-3xl">
+                    <h4 class="font-bold text-sm mb-4">评估声明</h4>
+                    <ul class="text-xs text-slate-500 space-y-3 leading-relaxed">
+                        <li>• 本平台估值模型基于极限生存理论，由东财 FinTech 实验室提供底层算法支持。</li>
+                        <li>• AI 智能体审核意见仅供决策参考。</li>
+                        <li>• 评估报告具备大连数交所合规性参考价值。</li>
+                    </ul>
+                </div>
+            </div>
+        `;
+        setTimeout(() => toggleAiAssistant(true), 500);
+    }
+
+    // 报告详情 (核心展示 - 包含图表)
+    function renderReportDetail() {
+        const view = document.getElementById('view-container');
+        view.innerHTML = `
+            <div class="flex justify-between items-start mb-8">
+                <div>
+                    <button onclick="renderDashboard()" class="text-blue-600 font-bold text-xs mb-2 block">← 返回仪表盘</button>
+                    <h2 class="text-3xl font-black">三维评估详情报告：零售消费包</h2>
+                </div>
+                <div class="flex space-x-2">
+                    <button class="px-6 py-2 bg-slate-800 text-white rounded-xl text-sm font-bold">导出 PDF</button>
+                </div>
+            </div>
+            <div class="grid grid-cols-12 gap-6">
+                <div class="col-span-8 bg-white p-8 rounded-3xl card-shadow">
+                    <h3 class="font-bold mb-6 flex items-center">📊 三维价值分布</h3>
+                    <div class="h-64"><canvas id="valuationChart"></canvas></div>
+                    <div class="mt-8 grid grid-cols-3 gap-4">
+                        <div class="p-4 bg-green-50 rounded-2xl border border-green-100">
+                            <p class="text-[10px] text-green-600 font-bold uppercase">乐观估值</p>
+                            <p class="text-xl font-black text-green-700">￥820.00万</p>
+                        </div>
+                        <div class="p-4 bg-blue-50 rounded-2xl border border-blue-100">
+                            <p class="text-[10px] text-blue-600 font-bold uppercase">期望估值</p>
+                            <p class="text-xl font-black text-blue-700">￥640.50万</p>
+                        </div>
+                        <div class="p-4 bg-orange-50 rounded-2xl border border-orange-100">
+                            <p class="text-[10px] text-orange-600 font-bold uppercase">极限生存值</p>
+                            <p class="text-xl font-black text-orange-700">￥420.00万</p>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-span-4 bg-white p-8 rounded-3xl card-shadow">
+                    <h3 class="font-bold mb-6">🤖 AI 审核共识</h3>
+                    <div class="space-y-6">
+                        <div class="flex space-x-3">
+                            <span class="text-xl">✅</span>
+                            <div><p class="text-sm font-bold">风控智能体</p><p class="text-[10px] text-slate-400 leading-tight mt-1">资产违约率相关性分析完成，处于行业底线之上。</p></div>
+                        </div>
+                        <div class="flex space-x-3">
+                            <span class="text-xl">⚠️</span>
+                            <div><p class="text-sm font-bold">合规智能体</p><p class="text-[10px] text-slate-400 leading-tight mt-1">需补充“数据持有权”二轮审计材料，目前处于风险黄色区。</p></div>
+                        </div>
+                    </div>
+                    <button onclick="renderValueAdded()" class="w-full mt-10 py-3 bg-blue-600 text-white rounded-xl text-xs font-bold shadow-lg">申请专家人工复核</button>
+                </div>
+            </div>
+        `;
+        initChart();
+    }
+
+    // 增值服务商城 (文档 7.1)
+    function renderValueAdded() {
+        const view = document.getElementById('view-container');
+        view.innerHTML = `
+            <h2 class="text-2xl font-bold mb-8">增值服务商城</h2>
+            <div class="grid grid-cols-3 gap-6">
+                <div class="bg-white p-6 rounded-3xl card-shadow hover:scale-105 transition">
+                    <div class="w-12 h-12 bg-blue-100 rounded-2xl flex items-center justify-center text-2xl mb-4">👨‍💼</div>
+                    <h4 class="font-bold mb-2">专家 1对1 咨询</h4>
+                    <p class="text-xs text-slate-400 mb-6">由具有十年风控经验的高级审计师为您人工把关。</p>
+                    <button class="w-full py-2 border-2 border-blue-600 text-blue-600 rounded-xl text-xs font-bold">立即预约</button>
+                </div>
+                <div class="bg-white p-6 rounded-3xl card-shadow hover:scale-105 transition">
+                    <div class="w-12 h-12 bg-amber-100 rounded-2xl flex items-center justify-center text-2xl mb-4">📡</div>
+                    <h4 class="font-bold mb-2">全时风险预警</h4>
+                    <p class="text-xs text-slate-400 mb-6">实时监控行业动向，估值变动自动推送报告。</p>
+                    <button class="w-full py-2 bg-amber-500 text-white rounded-xl text-xs font-bold">开启订阅</button>
+                </div>
+                <div class="bg-white p-6 rounded-3xl card-shadow hover:scale-105 transition">
+                    <div class="w-12 h-12 bg-green-100 rounded-2xl flex items-center justify-center text-2xl mb-4">📜</div>
+                    <h4 class="font-bold mb-2">资产估值保险</h4>
+                    <p class="text-xs text-slate-400 mb-6">与众安保险深度合作，为您的数据资产评估兜底。</p>
+                    <button class="w-full py-2 bg-slate-800 text-white rounded-xl text-xs font-bold">咨询投保</button>
+                </div>
+            </div>
+        `;
+    }
+
+    // 专家待办 (Expert Dashboard)
+    function renderExpertTasks() {
+        const view = document.getElementById('view-container');
+        view.innerHTML = `
+            <h2 class="text-2xl font-bold mb-8">专家审核工作台</h2>
+            <div class="bg-white rounded-3xl card-shadow overflow-hidden">
+                <div class="p-6 border-b flex justify-between">
+                    <span class="font-bold">待审核列表 (2)</span>
+                    <span class="text-xs text-slate-400 underline cursor-pointer">审核指南下载</span>
+                </div>
+                <div class="p-6 space-y-4">
+                    <div class="flex items-center justify-between p-4 bg-slate-50 rounded-2xl border border-slate-100">
+                        <div>
+                            <p class="font-bold">零售电商流水 - 极限评估修正</p>
+                            <p class="text-[10px] text-slate-400 mt-1">发起方：大连某股份制银行 | 加急度：高</p>
+                        </div>
+                        <div class="flex items-center space-x-6">
+                            <span class="text-blue-600 font-black">收益：￥1,200.00</span>
+                            <button onclick="alert('加载专家工作面板中...请修正模型 γ 值参数')" class="px-4 py-2 bg-blue-600 text-white rounded-lg text-xs font-bold">开始处理</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        `;
+    }
+
+    /* ================= AI 助手功能 (文档 6.0) ================= */
+    function toggleAiAssistant(show) {
+        const wrapper = document.getElementById('ai-assistant-wrapper');
+        const win = document.getElementById('ai-chat-window');
+        if(show) {
+            wrapper.classList.remove('hidden');
+            setTimeout(() => { win.classList.add('translate-y-0'); win.classList.remove('translate-y-full'); }, 10);
+        } else {
+            win.classList.add('translate-y-full');
+            setTimeout(() => wrapper.classList.add('hidden'), 300);
+        }
+    }
+
+    function handleFileInChat(e) {
+        const file = e.target.files[0];
+        if(file) {
+            sendUserMsg(`📎 已上传文件: ${file.name}`, 1);
+            setTimeout(() => {
+                sendAiMsg("✅ 文件识别成功。分析该资产包属于‘金融零售流水’类别。接下来，请问该数据集的<b>更新频率</b>是？");
+                updateProgress(2, 5);
+                updateOptions(["实时 (API)", "按周更新", "按季更新"]);
+            }, 1000);
+        }
+    }
+
+    function sendAiMsg(text) {
+        const chat = document.getElementById('chat-messages');
+        const div = document.createElement('div');
+        div.className = "flex items-start space-x-2 animate-fade-in";
+        div.innerHTML = `<div class="w-8 h-8 rounded-full bg-blue-100 flex items-center justify-center text-xs">A</div>
+                         <div class="chat-bubble-ai p-4 shadow-sm text-slate-700 leading-relaxed">${text}</div>`;
+        chat.appendChild(div);
+        chat.scrollTop = chat.scrollHeight;
+    }
+
+    function sendUserMsg(text, stepInc) {
+        const chat = document.getElementById('chat-messages');
+        const div = document.createElement('div');
+        div.className = "flex items-start justify-end space-x-2 animate-fade-in";
+        div.innerHTML = `<div class="chat-bubble-user p-4 shadow-lg text-sm">${text}</div>`;
+        chat.appendChild(div);
+        chat.scrollTop = chat.scrollHeight;
+        chatStep += stepInc;
+        if(chatStep >= 5) {
+            setTimeout(() => {
+                sendAiMsg("🎉 采集完成！正在生成三维报告，请查看‘报告中心’。");
+                updateProgress(5, 5);
+                setTimeout(() => { toggleAiAssistant(false); renderReportDetail(); }, 1500);
+            }, 1000);
+        }
+    }
+
+    function sendManualMsg() {
+        const input = document.getElementById('chat-text-input');
+        if(input.value) {
+            sendUserMsg(input.value, 1);
+            input.value = '';
+            setTimeout(() => sendAiMsg("收到补充信息。正在根据历史类似资产（相似度89.4%）进行预估..."), 800);
+        }
+    }
+
+    function updateProgress(cur, total) {
+        document.getElementById('chat-progress-text').innerText = `${cur}/${total}`;
+        document.getElementById('chat-progress-bar').style.width = `${(cur/total)*100}%`;
+    }
+
+    function updateOptions(optArr) {
+        const optDiv = document.getElementById('chat-options');
+        optDiv.innerHTML = '';
+        optArr.forEach(opt => {
+            const btn = document.createElement('button');
+            btn.className = "px-4 py-2 bg-blue-50 text-blue-600 rounded-xl text-xs font-bold hover:bg-blue-600 hover:text-white transition";
+            btn.innerText = opt;
+            btn.onclick = () => { sendUserMsg(opt, 1); sendAiMsg(`已记录频率为：${opt}。最后一个问题：该数据是否通过第三方权威机构脱敏检测？`); updateOptions(["是，有证书", "否，由我司脱敏"]); };
+            optDiv.appendChild(btn);
+        });
+    }
+
+    function initChart() {
+        const ctx = document.getElementById('valuationChart').getContext('2d');
+        new Chart(ctx, {
+            type: 'bar',
+            data: {
+                labels: ['极限值', '期望值', '乐观值'],
+                datasets: [{
+                    data: [420, 640.5, 820],
+                    backgroundColor: ['#f97316', '#2563eb', '#22c55e'],
+                    borderRadius: 15,
+                    barThickness: 50
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: { legend: { display: false } },
+                scales: {
+                    y: { beginAtZero: true, grid: { display: false }, border: { display: false } },
+                    x: { grid: { display: false }, border: { display: false } }
+                }
+            }
+        });
+    }
+
+</script>
+</body>
+</html>
